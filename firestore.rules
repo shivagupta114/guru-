@@ -1,0 +1,541 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidClassLevel(level) {
+      return level in ['Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10'];
+    }
+
+    function isValidLanguage(lang) {
+      return lang in ['Hinglish', 'Hindi', 'English', 'Tamil'];
+    }
+
+    function isValidMode(mode) {
+      return mode in ['live', 'step-photo', 'notebook', 'teach', 'test-paper'];
+    }
+
+    function isValidClassCode(code) {
+      return code is string && code.size() >= 4 && code.size() <= 16 && code.matches('^[A-Z0-9]{4,16}$');
+    }
+
+    function isValidStepMarkItem(item) {
+      return item is map
+        && item.keys().hasAll(['stepIndex', 'awarded', 'possible', 'reason'])
+        && item.keys().hasOnly(['stepIndex', 'awarded', 'possible', 'reason'])
+        && item.stepIndex is int && item.stepIndex >= 1 && item.stepIndex <= 200
+        && item.awarded is number && item.awarded >= 0 && item.awarded <= 100
+        && item.possible is number && item.possible >= 0 && item.possible <= 100
+        && item.reason is string && item.reason.size() <= 200;
+    }
+
+    function isValidStepMarks(sm) {
+      return sm is map
+        && sm.keys().hasAll(['estimatedScore', 'totalMarks', 'perStep'])
+        && sm.keys().hasOnly(['estimatedScore', 'totalMarks', 'perStep'])
+        && sm.estimatedScore is number && sm.estimatedScore >= 0 && sm.estimatedScore <= 100
+        && sm.totalMarks is number && sm.totalMarks >= 1 && sm.totalMarks <= 100
+        && sm.perStep is list && sm.perStep.size() <= 10
+        && (sm.perStep.size() < 1 || isValidStepMarkItem(sm.perStep[0]))
+        && (sm.perStep.size() < 2 || isValidStepMarkItem(sm.perStep[1]))
+        && (sm.perStep.size() < 3 || isValidStepMarkItem(sm.perStep[2]))
+        && (sm.perStep.size() < 4 || isValidStepMarkItem(sm.perStep[3]))
+        && (sm.perStep.size() < 5 || isValidStepMarkItem(sm.perStep[4]))
+        && (sm.perStep.size() < 6 || isValidStepMarkItem(sm.perStep[5]))
+        && (sm.perStep.size() < 7 || isValidStepMarkItem(sm.perStep[6]))
+        && (sm.perStep.size() < 8 || isValidStepMarkItem(sm.perStep[7]))
+        && (sm.perStep.size() < 9 || isValidStepMarkItem(sm.perStep[8]))
+        && (sm.perStep.size() < 10 || isValidStepMarkItem(sm.perStep[9]));
+    }
+
+    function isValidHintsByLevel(hl) {
+      return hl is map
+        && hl.keys().hasAll(['level1', 'level2', 'level3'])
+        && hl.keys().hasOnly(['level1', 'level2', 'level3'])
+        && hl.level1 is int && hl.level1 >= 0 && hl.level1 <= 200
+        && hl.level2 is int && hl.level2 >= 0 && hl.level2 <= 200
+        && hl.level3 is int && hl.level3 >= 0 && hl.level3 <= 200;
+    }
+
+    function isValidTeachSummary(ts) {
+      return ts is map
+        && ts.keys().hasAll(['caught', 'attempts', 'mistakeCategory'])
+        && ts.keys().hasOnly(['caught', 'attempts', 'mistakeCategory'])
+        && ts.caught is bool
+        && ts.attempts is int && ts.attempts >= 0 && ts.attempts <= 50
+        && ts.mistakeCategory is string && ts.mistakeCategory.size() <= 120;
+    }
+
+    function isValidCopyProofSummary(cp) {
+      return cp is map
+        && cp.keys().hasAll(['enabled', 'checksTriggered', 'explainedCount', 'needsClarityCount'])
+        && cp.keys().hasOnly(['enabled', 'checksTriggered', 'explainedCount', 'needsClarityCount'])
+        && cp.enabled is bool
+        && cp.checksTriggered is int && cp.checksTriggered >= 0 && cp.checksTriggered <= 200
+        && cp.explainedCount is int && cp.explainedCount >= 0 && cp.explainedCount <= 200
+        && cp.needsClarityCount is int && cp.needsClarityCount >= 0 && cp.needsClarityCount <= 200;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'classLevel', 'preferredLanguage', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'classLevel', 'preferredLanguage', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && isValidClassLevel(data.classLevel)
+        && isValidLanguage(data.preferredLanguage)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDailyRevisionItem(item) {
+      return item is map
+        && item.keys().hasAll(['id', 'title', 'topic', 'classLevel', 'problemStatement', 'targetsMistake', 'completed'])
+        && item.keys().hasOnly(['id', 'title', 'topic', 'classLevel', 'problemStatement', 'targetsMistake', 'completed'])
+        && item.id is string && item.id.size() >= 1 && item.id.size() <= 60
+        && item.title is string && item.title.size() >= 1 && item.title.size() <= 140
+        && item.topic is string && item.topic.size() >= 1 && item.topic.size() <= 80
+        && isValidClassLevel(item.classLevel)
+        && item.problemStatement is string && item.problemStatement.size() >= 1 && item.problemStatement.size() <= 400
+        && item.targetsMistake is string && item.targetsMistake.size() >= 1 && item.targetsMistake.size() <= 140
+        && item.completed is bool;
+    }
+
+    function isValidDailyRevision(data, dateKey) {
+      return data.keys().hasAll(['ownerId', 'dateKey', 'doneForDay', 'items', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'dateKey', 'doneForDay', 'items', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.dateKey is string && data.dateKey.size() >= 8 && data.dateKey.size() <= 20
+        && data.dateKey == dateKey
+        && data.doneForDay is bool
+        && data.items is list && data.items.size() <= 3
+        && (data.items.size() < 1 || isValidDailyRevisionItem(data.items[0]))
+        && (data.items.size() < 2 || isValidDailyRevisionItem(data.items[1]))
+        && (data.items.size() < 3 || isValidDailyRevisionItem(data.items[2]))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTutoringSession(data) {
+      return data.keys().hasAll([
+          'ownerId', 'problemTitle', 'problemStatement', 'topic',
+          'classLevel', 'language', 'mode', 'status',
+          'stepCount', 'mistakeCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'problemTitle', 'problemStatement', 'topic',
+          'classLevel', 'language', 'mode', 'sessionType', 'status',
+          'stepCount', 'mistakeCount', 'copyProofMode', 'teachCaught',
+          'teachAttempts', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.problemTitle is string && data.problemTitle.size() >= 1 && data.problemTitle.size() <= 200
+        && data.problemStatement is string && data.problemStatement.size() >= 1 && data.problemStatement.size() <= 1000
+        && data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 80
+        && isValidClassLevel(data.classLevel)
+        && isValidLanguage(data.language)
+        && isValidMode(data.mode)
+        && (!('sessionType' in data) || data.sessionType in ['solve', 'teach'])
+        && data.status in ['active', 'completed']
+        && data.stepCount is int && data.stepCount >= 0 && data.stepCount <= 200
+        && data.mistakeCount is int && data.mistakeCount >= 0 && data.mistakeCount <= 200
+        && (!('copyProofMode' in data) || data.copyProofMode is bool)
+        && (!('teachCaught' in data) || data.teachCaught is bool)
+        && (!('teachAttempts' in data) || (data.teachAttempts is int && data.teachAttempts >= 0 && data.teachAttempts <= 50))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSessionStep(data, sessionId) {
+      return data.keys().hasAll([
+          'sessionId', 'ownerId', 'stepNumber', 'expressionRead',
+          'verdict', 'mistakeType', 'hintText', 'encouragement',
+          'sourceMode', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'sessionId', 'ownerId', 'stepNumber', 'stepIndex', 'expressionRead',
+          'verdict', 'mistakeType', 'hintText', 'encouragement',
+          'hintLevel', 'explainRequired', 'explainStatus', 'isTwinFixed',
+          'sourceMode', 'createdAt'
+        ])
+        && isValidId(data.sessionId)
+        && data.sessionId == sessionId
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.stepNumber is int && data.stepNumber >= 1 && data.stepNumber <= 200
+        && (!('stepIndex' in data) || (data.stepIndex is int && data.stepIndex >= 1 && data.stepIndex <= 200))
+        && data.expressionRead is string && data.expressionRead.size() >= 1 && data.expressionRead.size() <= 500
+        && data.verdict in ['correct', 'mistake', 'needs_clarity', 'explained']
+        && data.mistakeType is string && data.mistakeType.size() >= 1 && data.mistakeType.size() <= 120
+        && data.hintText is string && data.hintText.size() >= 1 && data.hintText.size() <= 600
+        && data.encouragement is string && data.encouragement.size() >= 1 && data.encouragement.size() <= 300
+        && (!('hintLevel' in data) || (data.hintLevel is int && data.hintLevel >= 0 && data.hintLevel <= 3))
+        && (!('explainRequired' in data) || data.explainRequired is bool)
+        && (!('explainStatus' in data) || data.explainStatus in ['pending', 'explained', 'needs_clarity'])
+        && (!('isTwinFixed' in data) || data.isTwinFixed is bool)
+        && isValidMode(data.sourceMode)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWeakSpotReport(data) {
+      return data.keys().hasAll([
+          'sessionId', 'ownerId', 'problemTitle', 'topic',
+          'classLevel', 'language', 'summaryForStudent', 'summaryForParentTeacher',
+          'recurringMistakes', 'strengths', 'nextPracticePrompt',
+          'accuracyScore', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'sessionId', 'ownerId', 'problemTitle', 'topic',
+          'classLevel', 'language', 'summaryForStudent', 'summaryForParentTeacher',
+          'recurringMistakes', 'strengths', 'nextPracticePrompt',
+          'accuracyScore', 'stepMarks', 'independenceScore', 'hintsUsedByLevel',
+          'teachSummary', 'copyProofSummary', 'createdAt'
+        ])
+        && isValidId(data.sessionId)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.problemTitle is string && data.problemTitle.size() >= 1 && data.problemTitle.size() <= 200
+        && data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 80
+        && isValidClassLevel(data.classLevel)
+        && isValidLanguage(data.language)
+        && data.summaryForStudent is string && data.summaryForStudent.size() >= 1 && data.summaryForStudent.size() <= 1000
+        && data.summaryForParentTeacher is string && data.summaryForParentTeacher.size() >= 1 && data.summaryForParentTeacher.size() <= 1000
+        && data.recurringMistakes is list && data.recurringMistakes.size() <= 8
+        && (data.recurringMistakes.size() < 1 || (data.recurringMistakes[0] is string && data.recurringMistakes[0].size() <= 200))
+        && (data.recurringMistakes.size() < 2 || (data.recurringMistakes[1] is string && data.recurringMistakes[1].size() <= 200))
+        && (data.recurringMistakes.size() < 3 || (data.recurringMistakes[2] is string && data.recurringMistakes[2].size() <= 200))
+        && (data.recurringMistakes.size() < 4 || (data.recurringMistakes[3] is string && data.recurringMistakes[3].size() <= 200))
+        && (data.recurringMistakes.size() < 5 || (data.recurringMistakes[4] is string && data.recurringMistakes[4].size() <= 200))
+        && (data.recurringMistakes.size() < 6 || (data.recurringMistakes[5] is string && data.recurringMistakes[5].size() <= 200))
+        && (data.recurringMistakes.size() < 7 || (data.recurringMistakes[6] is string && data.recurringMistakes[6].size() <= 200))
+        && (data.recurringMistakes.size() < 8 || (data.recurringMistakes[7] is string && data.recurringMistakes[7].size() <= 200))
+        && data.strengths is list && data.strengths.size() <= 6
+        && (data.strengths.size() < 1 || (data.strengths[0] is string && data.strengths[0].size() <= 200))
+        && (data.strengths.size() < 2 || (data.strengths[1] is string && data.strengths[1].size() <= 200))
+        && (data.strengths.size() < 3 || (data.strengths[2] is string && data.strengths[2].size() <= 200))
+        && (data.strengths.size() < 4 || (data.strengths[3] is string && data.strengths[3].size() <= 200))
+        && (data.strengths.size() < 5 || (data.strengths[4] is string && data.strengths[4].size() <= 200))
+        && (data.strengths.size() < 6 || (data.strengths[5] is string && data.strengths[5].size() <= 200))
+        && data.nextPracticePrompt is string && data.nextPracticePrompt.size() >= 1 && data.nextPracticePrompt.size() <= 500
+        && data.accuracyScore is number && data.accuracyScore >= 0 && data.accuracyScore <= 100
+        && (!('stepMarks' in data) || isValidStepMarks(data.stepMarks))
+        && (!('independenceScore' in data) || (data.independenceScore is number && data.independenceScore >= 0 && data.independenceScore <= 100))
+        && (!('hintsUsedByLevel' in data) || isValidHintsByLevel(data.hintsUsedByLevel))
+        && (!('teachSummary' in data) || isValidTeachSummary(data.teachSummary))
+        && (!('copyProofSummary' in data) || isValidCopyProofSummary(data.copyProofSummary))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAssignedDrill(ad) {
+      return ad is map
+        && ad.keys().hasAll(['title', 'topic', 'problemStatement', 'classLevel', 'assignedAtMs'])
+        && ad.keys().hasOnly(['title', 'topic', 'problemStatement', 'classLevel', 'assignedAtMs'])
+        && ad.title is string && ad.title.size() >= 1 && ad.title.size() <= 140
+        && ad.topic is string && ad.topic.size() >= 1 && ad.topic.size() <= 80
+        && ad.problemStatement is string && ad.problemStatement.size() >= 1 && ad.problemStatement.size() <= 600
+        && isValidClassLevel(ad.classLevel)
+        && ad.assignedAtMs is int && ad.assignedAtMs >= 0;
+    }
+
+    function isValidClassroom(data, classCode) {
+      return data.keys().hasAll(['code', 'title', 'classLevel', 'teacherUid', 'teacherName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['code', 'title', 'classLevel', 'teacherUid', 'teacherName', 'assignedDrill', 'createdAt', 'updatedAt'])
+        && isValidClassCode(data.code)
+        && data.code == classCode
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && isValidClassLevel(data.classLevel)
+        && isValidId(data.teacherUid)
+        && data.teacherName is string && data.teacherName.size() >= 1 && data.teacherName.size() <= 100
+        && (!('assignedDrill' in data) || isValidAssignedDrill(data.assignedDrill))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClassroomSummary(data, classCode, studentUid) {
+      return data.keys().hasAll([
+          'classCode', 'studentUid', 'studentName', 'classLevel',
+          'sessionsCount', 'avgAccuracy', 'avgIndependence',
+          'weakTopics', 'recurringMistakes',
+          'latestReportTitle', 'latestAccuracy', 'mistakesFixedWeek', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'classCode', 'studentUid', 'studentName', 'classLevel',
+          'sessionsCount', 'avgAccuracy', 'avgIndependence',
+          'weakTopics', 'recurringMistakes',
+          'latestReportTitle', 'latestAccuracy', 'mistakesFixedWeek', 'updatedAt'
+        ])
+        && isValidClassCode(data.classCode)
+        && data.classCode == classCode
+        && isValidId(data.studentUid)
+        && data.studentUid == studentUid
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 100
+        && isValidClassLevel(data.classLevel)
+        && data.sessionsCount is int && data.sessionsCount >= 0 && data.sessionsCount <= 1000
+        && data.avgAccuracy is number && data.avgAccuracy >= 0 && data.avgAccuracy <= 100
+        && data.avgIndependence is number && data.avgIndependence >= 0 && data.avgIndependence <= 100
+        && data.weakTopics is list && data.weakTopics.size() <= 8
+        && (data.weakTopics.size() < 1 || (data.weakTopics[0] is string && data.weakTopics[0].size() <= 80))
+        && (data.weakTopics.size() < 2 || (data.weakTopics[1] is string && data.weakTopics[1].size() <= 80))
+        && (data.weakTopics.size() < 3 || (data.weakTopics[2] is string && data.weakTopics[2].size() <= 80))
+        && (data.weakTopics.size() < 4 || (data.weakTopics[3] is string && data.weakTopics[3].size() <= 80))
+        && (data.weakTopics.size() < 5 || (data.weakTopics[4] is string && data.weakTopics[4].size() <= 80))
+        && (data.weakTopics.size() < 6 || (data.weakTopics[5] is string && data.weakTopics[5].size() <= 80))
+        && (data.weakTopics.size() < 7 || (data.weakTopics[6] is string && data.weakTopics[6].size() <= 80))
+        && (data.weakTopics.size() < 8 || (data.weakTopics[7] is string && data.weakTopics[7].size() <= 80))
+        && data.recurringMistakes is list && data.recurringMistakes.size() <= 8
+        && (data.recurringMistakes.size() < 1 || (data.recurringMistakes[0] is string && data.recurringMistakes[0].size() <= 200))
+        && (data.recurringMistakes.size() < 2 || (data.recurringMistakes[1] is string && data.recurringMistakes[1].size() <= 200))
+        && (data.recurringMistakes.size() < 3 || (data.recurringMistakes[2] is string && data.recurringMistakes[2].size() <= 200))
+        && (data.recurringMistakes.size() < 4 || (data.recurringMistakes[3] is string && data.recurringMistakes[3].size() <= 200))
+        && (data.recurringMistakes.size() < 5 || (data.recurringMistakes[4] is string && data.recurringMistakes[4].size() <= 200))
+        && (data.recurringMistakes.size() < 6 || (data.recurringMistakes[5] is string && data.recurringMistakes[5].size() <= 200))
+        && (data.recurringMistakes.size() < 7 || (data.recurringMistakes[6] is string && data.recurringMistakes[6].size() <= 200))
+        && (data.recurringMistakes.size() < 8 || (data.recurringMistakes[7] is string && data.recurringMistakes[7].size() <= 200))
+        && data.latestReportTitle is string && data.latestReportTitle.size() >= 1 && data.latestReportTitle.size() <= 200
+        && data.latestAccuracy is number && data.latestAccuracy >= 0 && data.latestAccuracy <= 100
+        && data.mistakesFixedWeek is int && data.mistakesFixedWeek >= 0 && data.mistakesFixedWeek <= 1000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJoinedClass(data, classCode) {
+      return data.keys().hasAll(['ownerId', 'classCode', 'joinedAt'])
+        && data.keys().hasOnly(['ownerId', 'classCode', 'joinedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidClassCode(data.classCode)
+        && data.classCode == classCode
+        && data.joinedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'classLevel', 'preferredLanguage', 'updatedAt']);
+      allow delete: if false;
+
+      match /dailyRevisions/{dateKey} {
+        allow get: if isValidId(userId) && isValidId(dateKey) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(dateKey)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidDailyRevision(incoming(), dateKey)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(dateKey)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidDailyRevision(incoming(), dateKey)
+          && incoming().ownerId == existing().ownerId
+          && incoming().dateKey == existing().dateKey
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['doneForDay', 'items', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      match /joinedClasses/{classCode} {
+        allow get: if isValidId(userId) && isValidClassCode(classCode) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidClassCode(classCode)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidJoinedClass(incoming(), classCode)
+          && incoming().joinedAt == request.time
+          && exists(/databases/$(database)/documents/classrooms/$(classCode));
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidClassCode(classCode) && isVerifiedUser() && isOwner(userId);
+      }
+    }
+
+    match /sessions/{sessionId} {
+      allow get: if isValidId(sessionId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(sessionId)
+        && isVerifiedUser()
+        && isValidTutoringSession(incoming())
+        && incoming().status == 'active'
+        && incoming().stepCount == 0
+        && incoming().mistakeCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(sessionId)
+        && isVerifiedUser()
+        && isValidTutoringSession(incoming())
+        && existing().ownerId == request.auth.uid
+        && existing().status == 'active'
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().stepCount >= existing().stepCount
+        && incoming().mistakeCount >= existing().mistakeCount
+        && (
+          // Action: Record step progress or teach/copy-proof state
+          (incoming().status == 'active'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'stepCount', 'mistakeCount', 'mode', 'language',
+              'sessionType', 'copyProofMode', 'teachCaught', 'teachAttempts', 'updatedAt'
+            ])) ||
+          // Action: Complete session
+          (incoming().status == 'completed'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'stepCount', 'mistakeCount', 'teachCaught', 'teachAttempts', 'updatedAt'
+            ]))
+        );
+      allow delete: if isValidId(sessionId)
+        && isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+
+      match /steps/{stepId} {
+        allow get: if isValidId(sessionId) && isValidId(stepId)
+          && isSignedIn()
+          && existing().ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/sessions/$(sessionId)).data.ownerId == request.auth.uid;
+        allow list: if isValidId(sessionId)
+          && isSignedIn()
+          && resource.data.ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/sessions/$(sessionId)).data.ownerId == request.auth.uid;
+        allow create: if isValidId(sessionId) && isValidId(stepId)
+          && isVerifiedUser()
+          && isValidSessionStep(incoming(), sessionId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/sessions/$(sessionId))
+          && get(/databases/$(database)/documents/sessions/$(sessionId)).data.ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/sessions/$(sessionId)).data.status == 'active';
+        allow update: if isValidId(sessionId) && isValidId(stepId)
+          && isVerifiedUser()
+          && isValidSessionStep(incoming(), sessionId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().sessionId == existing().sessionId
+          && incoming().createdAt == existing().createdAt
+          && get(/databases/$(database)/documents/sessions/$(sessionId)).data.ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/sessions/$(sessionId)).data.status == 'active'
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'hintLevel', 'hintText', 'verdict', 'explainStatus', 'isTwinFixed'
+          ]);
+        allow delete: if isValidId(sessionId) && isValidId(stepId)
+          && isVerifiedUser()
+          && existing().ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/sessions/$(sessionId)).data.ownerId == request.auth.uid;
+      }
+    }
+
+    match /weakSpotReports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(reportId)
+        && isVerifiedUser()
+        && isValidWeakSpotReport(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/sessions/$(incoming().sessionId))
+        && get(/databases/$(database)/documents/sessions/$(incoming().sessionId)).data.ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isValidId(reportId)
+        && isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+    }
+
+    match /classrooms/{classCode} {
+      allow get: if isValidClassCode(classCode) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.teacherUid == request.auth.uid;
+      allow create: if isValidClassCode(classCode)
+        && isVerifiedUser()
+        && isValidClassroom(incoming(), classCode)
+        && incoming().teacherUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidClassCode(classCode)
+        && isVerifiedUser()
+        && isValidClassroom(incoming(), classCode)
+        && existing().teacherUid == request.auth.uid
+        && incoming().teacherUid == existing().teacherUid
+        && incoming().code == existing().code
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'classLevel', 'assignedDrill', 'updatedAt']);
+      allow delete: if isValidClassCode(classCode)
+        && isVerifiedUser()
+        && existing().teacherUid == request.auth.uid;
+
+      match /summaries/{studentUid} {
+        allow get: if isValidClassCode(classCode) && isValidId(studentUid)
+          && isSignedIn()
+          && (
+            request.auth.uid == studentUid ||
+            get(/databases/$(database)/documents/classrooms/$(classCode)).data.teacherUid == request.auth.uid
+          );
+        allow list: if isValidClassCode(classCode)
+          && isSignedIn()
+          && get(/databases/$(database)/documents/classrooms/$(classCode)).data.teacherUid == request.auth.uid;
+        allow create: if isValidClassCode(classCode) && isValidId(studentUid)
+          && isVerifiedUser()
+          && request.auth.uid == studentUid
+          && isValidClassroomSummary(incoming(), classCode, studentUid)
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/classrooms/$(classCode));
+        allow update: if isValidClassCode(classCode) && isValidId(studentUid)
+          && isVerifiedUser()
+          && request.auth.uid == studentUid
+          && isValidClassroomSummary(incoming(), classCode, studentUid)
+          && incoming().classCode == existing().classCode
+          && incoming().studentUid == existing().studentUid
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/classrooms/$(classCode));
+        allow delete: if isValidClassCode(classCode) && isValidId(studentUid)
+          && isVerifiedUser()
+          && (
+            request.auth.uid == studentUid ||
+            get(/databases/$(database)/documents/classrooms/$(classCode)).data.teacherUid == request.auth.uid
+          );
+      }
+    }
+  }
+}

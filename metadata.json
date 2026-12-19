@@ -1,0 +1,6 @@
+{
+  "name": "Guru — AI Maths Tutor",
+  "description": "A real-time voice and camera AI maths tutor for Class 6–10 students that watches you solve step by step and gives Socratic hints in Hindi, Hinglish, or English.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

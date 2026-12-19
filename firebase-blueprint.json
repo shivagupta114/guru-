@@ -1,0 +1,510 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Student learning profile storing class level and preferred tutoring language.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "classLevel": {
+          "type": "string",
+          "enum": ["Class 5", "Class 6", "Class 7", "Class 8", "Class 9", "Class 10"]
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["Hinglish", "Hindi", "English", "Tamil"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "classLevel", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "DailyRevision": {
+      "title": "DailyRevision",
+      "description": "Today's 3 daily revision drills derived from a student's recurring weak spots.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20
+        },
+        "doneForDay": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "dateKey", "doneForDay", "items", "createdAt", "updatedAt"]
+    },
+    "TutoringSession": {
+      "title": "TutoringSession",
+      "description": "A maths tutoring session (standard solve or Teach Guru role-reversal).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "problemTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "problemStatement": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "classLevel": {
+          "type": "string",
+          "enum": ["Class 5", "Class 6", "Class 7", "Class 8", "Class 9", "Class 10"]
+        },
+        "language": {
+          "type": "string",
+          "enum": ["Hinglish", "Hindi", "English", "Tamil"]
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["live", "step-photo", "notebook", "teach", "test-paper"]
+        },
+        "sessionType": {
+          "type": "string",
+          "enum": ["solve", "teach"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "completed"]
+        },
+        "stepCount": {
+          "type": "integer"
+        },
+        "mistakeCount": {
+          "type": "integer"
+        },
+        "copyProofMode": {
+          "type": "boolean"
+        },
+        "teachCaught": {
+          "type": "boolean"
+        },
+        "teachAttempts": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "problemTitle",
+        "problemStatement",
+        "topic",
+        "classLevel",
+        "language",
+        "mode",
+        "status",
+        "stepCount",
+        "mistakeCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SessionStep": {
+      "title": "SessionStep",
+      "description": "An individual working step analyzed by Guru with hint ladder level and copy-proof status.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "stepNumber": {
+          "type": "integer"
+        },
+        "stepIndex": {
+          "type": "integer"
+        },
+        "expressionRead": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "verdict": {
+          "type": "string",
+          "enum": ["correct", "mistake", "needs_clarity", "explained"]
+        },
+        "mistakeType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "hintText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "encouragement": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "hintLevel": {
+          "type": "integer"
+        },
+        "explainRequired": {
+          "type": "boolean"
+        },
+        "explainStatus": {
+          "type": "string",
+          "enum": ["pending", "explained", "needs_clarity"]
+        },
+        "isTwinFixed": {
+          "type": "boolean"
+        },
+        "sourceMode": {
+          "type": "string",
+          "enum": ["live", "step-photo", "notebook", "teach", "test-paper"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "sessionId",
+        "ownerId",
+        "stepNumber",
+        "expressionRead",
+        "verdict",
+        "mistakeType",
+        "hintText",
+        "encouragement",
+        "sourceMode",
+        "createdAt"
+      ]
+    },
+    "WeakSpotReport": {
+      "title": "WeakSpotReport",
+      "description": "End-of-session diagnostic report with CBSE step-marks estimate, independence score, and hint breakdown.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "problemTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "classLevel": {
+          "type": "string",
+          "enum": ["Class 5", "Class 6", "Class 7", "Class 8", "Class 9", "Class 10"]
+        },
+        "language": {
+          "type": "string",
+          "enum": ["Hinglish", "Hindi", "English", "Tamil"]
+        },
+        "summaryForStudent": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "summaryForParentTeacher": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "recurringMistakes": {
+          "type": "array"
+        },
+        "strengths": {
+          "type": "array"
+        },
+        "nextPracticePrompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "accuracyScore": {
+          "type": "number"
+        },
+        "stepMarks": {
+          "type": "object"
+        },
+        "independenceScore": {
+          "type": "number"
+        },
+        "hintsUsedByLevel": {
+          "type": "object"
+        },
+        "teachSummary": {
+          "type": "object"
+        },
+        "copyProofSummary": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "sessionId",
+        "ownerId",
+        "problemTitle",
+        "topic",
+        "classLevel",
+        "language",
+        "summaryForStudent",
+        "summaryForParentTeacher",
+        "recurringMistakes",
+        "strengths",
+        "nextPracticePrompt",
+        "accuracyScore",
+        "createdAt"
+      ]
+    },
+    "Classroom": {
+      "title": "Classroom",
+      "description": "Lightweight teacher classroom identified by a short uppercase class code.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9]{4,16}$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "classLevel": {
+          "type": "string",
+          "enum": ["Class 5", "Class 6", "Class 7", "Class 8", "Class 9", "Class 10"]
+        },
+        "teacherUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teacherName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "assignedDrill": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["code", "title", "classLevel", "teacherUid", "teacherName", "createdAt", "updatedAt"]
+    },
+    "ClassroomSummary": {
+      "title": "ClassroomSummary",
+      "description": "Non-photo diagnostic summary shared by a joined student with the class teacher.",
+      "type": "object",
+      "properties": {
+        "classCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9]{4,16}$"
+        },
+        "studentUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "classLevel": {
+          "type": "string",
+          "enum": ["Class 5", "Class 6", "Class 7", "Class 8", "Class 9", "Class 10"]
+        },
+        "sessionsCount": {
+          "type": "integer"
+        },
+        "avgAccuracy": {
+          "type": "number"
+        },
+        "avgIndependence": {
+          "type": "number"
+        },
+        "weakTopics": {
+          "type": "array"
+        },
+        "recurringMistakes": {
+          "type": "array"
+        },
+        "latestReportTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "latestAccuracy": {
+          "type": "number"
+        },
+        "mistakesFixedWeek": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "classCode",
+        "studentUid",
+        "studentName",
+        "classLevel",
+        "sessionsCount",
+        "avgAccuracy",
+        "avgIndependence",
+        "weakTopics",
+        "recurringMistakes",
+        "latestReportTitle",
+        "latestAccuracy",
+        "mistakesFixedWeek",
+        "updatedAt"
+      ]
+    },
+    "JoinedClass": {
+      "title": "JoinedClass",
+      "description": "Student-side pointer recording joined classroom codes.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "classCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9]{4,16}$"
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "classCode", "joinedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private student profile preferences owned strictly by userId."
+    },
+    "/users/{userId}/dailyRevisions/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyRevision" },
+      "description": "Daily 3-question revision checklist owned strictly by userId."
+    },
+    "/users/{userId}/joinedClasses/{classCode}": {
+      "schema": { "$ref": "#/entities/JoinedClass" },
+      "description": "Joined classroom references owned strictly by userId."
+    },
+    "/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/TutoringSession" },
+      "description": "Maths tutoring sessions owned by a student."
+    },
+    "/sessions/{sessionId}/steps/{stepId}": {
+      "schema": { "$ref": "#/entities/SessionStep" },
+      "description": "Step-by-step working observations logged inside a tutoring session."
+    },
+    "/weakSpotReports/{reportId}": {
+      "schema": { "$ref": "#/entities/WeakSpotReport" },
+      "description": "Post-session weak-spot diagnostic summaries for students, parents, and teachers."
+    },
+    "/classrooms/{classCode}": {
+      "schema": { "$ref": "#/entities/Classroom" },
+      "description": "Teacher-created classrooms and assigned drills."
+    },
+    "/classrooms/{classCode}/summaries/{studentUid}": {
+      "schema": { "$ref": "#/entities/ClassroomSummary" },
+      "description": "Student diagnostic report summaries (no raw photos) readable only by the student and class teacher."
+    }
+  }
+}
